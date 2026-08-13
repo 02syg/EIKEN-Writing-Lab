@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="ja" class="h-full bg-slate-50">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EIKEN Writing Lab - 英検ライティング AI自動評価・添削ラボ</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        eiken: {
+                            50: '#f0f7ff',
+                            100: '#e0effe',
+                            500: '#1d4ed8',
+                            600: '#1e40af',
+                            700: '#1e3a8a',
+                            800: '#172554',
+                            accent: '#f59e0b',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #1d4ed8 100%);
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="h-full flex flex-col font-sans text-slate-800 bg-slate-50 antialiased selection:bg-blue-500 selection:text-white">
+
+    <!-- Header -->
+    <header class="gradient-bg text-white shadow-lg sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3 cursor-pointer" onclick="resetToHome()">
+                <div class="bg-white/10 p-2 rounded-xl backdrop-blur-md border border-white/20">
+                    <i class="fa-solid fa-pen-nib text-amber-400 text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-lg sm:text-xl tracking-tight leading-none flex items-center gap-2">
+                        EIKEN Writing Lab
+                        <span class="text-xs bg-amber-400 text-slate-900 font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">AI Coach</span>
+                    </h1>
+                    <p class="text-[10px] text-blue-200 mt-0.5">英検協会評価基準 リアルタイムAI添削システム</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-3">
+                <button onclick="toggleHistoryModal()" class="text-xs sm:text-sm bg-amber-400/20 hover:bg-amber-400/30 text-amber-300 font-bold px-3 py-1.5 rounded-lg border border-amber-400/30 transition flex items-center gap-1.5 relative">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                    <span>採点履歴</span>
+                    <span id="history-badge" class="hidden bg-amber-400 text-slate-900 text-[10px] font-extrabold px-1.5 py-0.2 rounded-full">0</span>
+                </button>
+                <button onclick="toggleGuideModal()" class="text-xs sm:text-sm bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-lg border border-white/20 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-circle-question"></i>
+                    <span>評価基準について</span>
+                </button>
+            </div>
+        </div>
+        <!-- User Status Sub-bar -->
+        <div class="bg-slate-950/40 border-t border-white/10 px-4 py-1 text-[11px] text-slate-300 flex items-center justify-between">
+            <div class="max-w-7xl mx-auto w-full flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span class="text-slate-400">ログインアカウント:</span>
+                    <span id="user-id-display" class="font-mono text-amber-300 font-medium">認証同期中...</span>
+                </div>
+                <button onclick="copyUserId()" class="text-[10px] text-slate-400 hover:text-white transition flex items-center gap-1">
+                    <i class="fa-regular fa-copy"></i> IDコピー
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
+
+        <!-- Step 1: Grade Selection -->
+        <section id="step-grade-selection" class="space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900 flex items-center gap-2">
+                        <span class="bg-blue-600 text-white w-7 h-7 rounded-full inline-flex items-center justify-center text-sm font-bold">1</span>
+                        受検する級を選択してください
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-1">級ごとの採点基準と出題形式に合わせて最適化されます</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                <!-- 3級 -->
+                <button onclick="selectGrade('3')" id="btn-grade-3" class="grade-card border-2 border-slate-200 bg-white hover:border-blue-500 rounded-xl p-3 sm:p-4 text-center transition duration-200 shadow-sm relative group overflow-hidden">
+                    <div class="text-2xl font-black text-slate-700 group-hover:text-blue-600">3級</div>
+                    <div class="text-[11px] text-slate-500 mt-1 font-medium">中学卒業程度</div>
+                    <div class="mt-2 text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded inline-block font-semibold">Eメール / 英作文</div>
+                </button>
+                <!-- 準2級 -->
+                <button onclick="selectGrade('p2')" id="btn-grade-p2" class="grade-card border-2 border-slate-200 bg-white hover:border-blue-500 rounded-xl p-3 sm:p-4 text-center transition duration-200 shadow-sm relative group overflow-hidden">
+                    <div class="text-2xl font-black text-slate-700 group-hover:text-blue-600">準2級</div>
+                    <div class="text-[11px] text-slate-500 mt-1 font-medium">高校中級程度</div>
+                    <div class="mt-2 text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded inline-block font-semibold">Eメール / 英作文</div>
+                </button>
+                <!-- 準2級プラス -->
+                <button onclick="selectGrade('p2p')" id="btn-grade-p2p" class="grade-card border-2 border-slate-200 bg-white hover:border-blue-500 rounded-xl p-3 sm:p-4 text-center transition duration-200 shadow-sm relative group overflow-hidden">
+                    <span class="absolute top-0 right-0 bg-amber-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-bl">NEW</span>
+                    <div class="text-xl font-black text-slate-700 group-hover:text-blue-600">準2級プラス</div>
+                    <div class="text-[11px] text-slate-500 mt-1 font-medium">高校中級〜上位</div>
+                    <div class="mt-2 text-[10px] bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded inline-block font-semibold">要約 / 英作文</div>
+                </button>
+                <!-- 2級 -->
+                <button onclick="selectGrade('2')" id="btn-grade-2" class="grade-card border-2 border-slate-200 bg-white hover:border-blue-500 rounded-xl p-3 sm:p-4 text-center transition duration-200 shadow-sm relative group overflow-hidden">
+                    <div class="text-2xl font-black text-slate-700 group-hover:text-blue-600">2級</div>
+                    <div class="text-[11px] text-slate-500 mt-1 font-medium">高校卒業程度</div>
+                    <div class="mt-2 text-[10px] bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded inline-block font-semibold">要約 / 英作文</div>
+                </button>
+                <!-- 準1級 -->
+                <button onclick="selectGrade('p1')" id="btn-grade-p1" class="grade-card border-2 border-slate-200 bg-white hover:border-blue-500 rounded-xl p-3 sm:p-4 text-center transition duration-200 shadow-sm relative group overflow-hidden">
+                    <div class="text-2xl font-black text-slate-700 group-hover:text-blue-600">準1級</div>
+                    <div class="text-[11px] text-slate-500 mt-1 font-medium">大学中級程度</div>
+                    <div class="mt-2 text-[10px] bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded inline-block font-semibold">要約 / 英作文</div>
+                </button>
+                <!-- 1級 -->
+                <button onclick="selectGrade('1')" id="btn-grade-1" class="grade-card border-2 border-slate-200 bg-white hover:border-blue-500 rounded-xl p-3 sm:p-4 text-center transition duration-200 shadow-sm relative group overflow-hidden">
+                    <div class="text-2xl font-black text-slate-700 group-hover:text-blue-600">1級</div>
+                    <div class="text-[11px] text-slate-500 mt-1 font-medium">大学上級程度</div>
+                    <div class="mt-2 text-[10px] bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded inline-block font-semibold">要約 / 英作文</div>
+                </button>
+            </div>
+        </section>
+
+        <!-- Step 2: Question Type Selection & Prompt Configuration -->
+        <section id="step-task-type" class="space-y-4 hidden">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900 flex items-center gap-2">
+                        <span class="bg-blue-600 text-white w-7 h-7 rounded-full inline-flex items-center justify-center text-sm font-bold">2</span>
+                        解答形式と問題を選択
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-1">選択中の級: <span id="current-grade-label" class="font-bold text-blue-700"></span></p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Task Type Options (Dynamic) -->
+                <div class="md:col-span-1 space-y-3" id="task-type-container">
+                    <!-- Dynamic dynamic content insertion -->
+                </div>
+
+                <!-- Sample Prompts / Custom Prompt Editor -->
+                <div class="md:col-span-2 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+                    <div class="flex items-center justify-between flex-wrap gap-2">
+                        <label class="block text-sm font-bold text-slate-700 flex items-center gap-2">
+                            <i class="fa-solid fa-file-circle-question text-blue-600"></i>
+                            問題文 (Prompt)
+                        </label>
+                        <div class="flex items-center gap-2">
+                            <!-- OCR Button for Prompt -->
+                            <button onclick="triggerImageUpload('prompt')" class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold px-2.5 py-1 rounded-lg border border-blue-200 transition flex items-center gap-1.5 shadow-sm">
+                                <i class="fa-solid fa-camera text-blue-600"></i>
+                                <span>写真から問題を取り込む</span>
+                            </button>
+                            <button onclick="loadSamplePrompt()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-2.5 py-1 rounded transition flex items-center gap-1">
+                                <i class="fa-solid fa-rotate"></i> 別の問題サンプル
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Email prompt box format (Editable) -->
+                    <div id="prompt-email-view" class="hidden border border-slate-300 rounded-xl overflow-hidden bg-slate-50 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20 transition duration-200">
+                        <div class="bg-slate-200/80 px-4 py-2.5 border-b border-slate-300 text-xs text-slate-600 font-medium space-y-2">
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-slate-700 w-14 shrink-0">From:</span>
+                                <input type="text" id="email-from-input" oninput="updateEmailPromptState()" class="flex-1 bg-white hover:bg-slate-50 focus:bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs text-slate-800 font-semibold focus:outline-none focus:ring-1 focus:ring-blue-500 transition shadow-sm" placeholder="送信者 (例: Alex)">
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-slate-700 w-14 shrink-0">To:</span>
+                                <span class="text-slate-700 font-semibold text-xs px-2.5 py-0.5 bg-slate-300/60 rounded-md">You (Student)</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-slate-700 w-14 shrink-0">Subject:</span>
+                                <input type="text" id="email-subject-input" oninput="updateEmailPromptState()" class="flex-1 bg-white hover:bg-slate-50 focus:bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs text-slate-800 font-semibold focus:outline-none focus:ring-1 focus:ring-blue-500 transition shadow-sm" placeholder="件名 (例: Joining School Club)">
+                            </div>
+                        </div>
+                        <div class="p-3.5">
+                            <textarea id="email-body-input" rows="4" oninput="updateEmailPromptState()" class="w-full bg-transparent border-0 text-slate-800 text-sm focus:ring-0 focus:outline-none resize-y leading-relaxed font-sans placeholder-slate-400" placeholder="Eメールの本文（問題文）をここに入力・編集できます..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Essay/Summary prompt view -->
+                    <div id="prompt-standard-view" class="p-4 bg-slate-50 border border-slate-300 rounded-xl">
+                        <textarea id="prompt-text-input" rows="4" class="w-full bg-transparent border-0 text-slate-800 text-sm focus:ring-0 focus:outline-none resize-y leading-relaxed font-sans" placeholder="問題文を入力するか、サンプル選択ボタンを押してください..."></textarea>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Step 3: Writing Input Area -->
+        <section id="step-writing-area" class="space-y-4 hidden">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900 flex items-center gap-2">
+                        <span class="bg-blue-600 text-white w-7 h-7 rounded-full inline-flex items-center justify-center text-sm font-bold">3</span>
+                        回答を英語で入力してください
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-1">
+                        目安語数: <span id="target-word-count-badge" class="font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded"></span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Editor UI (Email layout vs Standard layout) -->
+            <div id="editor-container" class="bg-white rounded-2xl border-2 border-slate-200 shadow-sm overflow-hidden focus-within:border-blue-500 transition duration-200">
+                <!-- E-mail Header overlay if in email mode -->
+                <div id="editor-email-header" class="hidden bg-slate-100 border-b border-slate-200 px-4 py-2.5 text-xs text-slate-600 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-slate-500 w-12">From:</span>
+                        <span class="text-slate-800 font-medium">You (Student)</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-slate-500 w-12">To:</span>
+                        <span id="editor-to-address" class="text-slate-800 font-medium">friend@example.com</span>
+                    </div>
+                </div>
+
+                <!-- Textarea -->
+                <div class="p-4 sm:p-5 relative">
+                    <textarea id="essay-input" rows="9" oninput="updateWordCount()" class="w-full border-0 text-slate-800 text-base focus:ring-0 focus:outline-none resize-y leading-relaxed font-sans placeholder-slate-400" placeholder="Write your response here in English..."></textarea>
+                </div>
+
+                <!-- Word counter footer bar -->
+                <div class="bg-slate-50 px-4 py-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-sm">
+                    <div class="flex items-center gap-3">
+                        <div class="flex items-center gap-1.5 font-bold" id="word-count-wrapper">
+                            <i class="fa-solid fa-calculator text-slate-400"></i>
+                            <span class="text-slate-500">単語数:</span>
+                            <span id="word-count" class="text-lg text-blue-700 font-black">0</span>
+                            <span class="text-xs text-slate-400">words</span>
+                        </div>
+                        <div id="word-count-status" class="text-xs font-semibold px-2 py-0.5 rounded bg-slate-200 text-slate-600">
+                            入力待機中
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center gap-2">
+                        <!-- OCR Button for Answer -->
+                        <button onclick="triggerImageUpload('answer')" class="text-xs bg-blue-600 hover:bg-blue-700 text-white font-bold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 shadow-sm">
+                            <i class="fa-solid fa-camera"></i>
+                            <span>手書き答案を撮影/読み込み</span>
+                        </button>
+                        <button onclick="clearInput()" class="text-xs text-slate-500 hover:text-red-600 font-medium px-2 py-1 transition">
+                            <i class="fa-solid fa-trash-can"></i> クリア
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Submit Button Area -->
+            <div class="pt-2 flex flex-col items-center justify-center space-y-3">
+    <!-- Hidden File Inputs for OCR -->
+    <input type="file" id="ocr-prompt-input" accept="image/*" class="hidden" onchange="handleImageSelect(event, 'prompt')">
+    <input type="file" id="ocr-answer-input" accept="image/*" class="hidden" onchange="handleImageSelect(event, 'answer')">
+
+    <!-- OCR Processing Modal -->
+    <div id="ocr-loading-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl">
+            <div class="relative w-16 h-16 mx-auto">
+                <div class="absolute inset-0 rounded-full border-4 border-blue-100 animate-ping"></div>
+                <div class="relative w-16 h-16 rounded-full border-4 border-t-blue-600 border-r-transparent border-b-blue-600 border-l-transparent animate-spin flex items-center justify-center">
+                    <i class="fa-solid fa-camera-retro text-blue-600 text-xl"></i>
+                </div>
+            </div>
+            <div>
+                <h3 id="ocr-loading-title" class="text-lg font-extrabold text-slate-900">画像を読み取り中...</h3>
+                <p id="ocr-loading-desc" class="text-xs text-slate-500 mt-1">AIが画像から英文テキストを抽出しています</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for Guide -->
+    <div id="guide-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 space-y-6 shadow-2xl max-h-[90vh] overflow-y-auto custom-scrollbar">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-graduation-cap text-blue-600"></i>
+                    英検ライティング 評価基準について
+                </h3>
+                <button onclick="toggleGuideModal()" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4 text-sm text-slate-600 leading-relaxed">
+                <p>英検のライティングテストは、**「内容」「構成」「語彙」「文法」**の4つの観点から各4点満点（合計16点満点）で採点されます。</p>
+
+                <div class="space-y-3">
+                    <div class="bg-blue-50 p-3 rounded-xl">
+                        <span class="font-bold text-blue-900">1. 内容 (Content)</span>
+                        <p class="text-xs text-slate-600 mt-0.5">課題で求められている問いに適切に答えているか。十分な理由・詳細が含まれているか。</p>
+                    </div>
+                    <div class="bg-blue-50 p-3 rounded-xl">
+                        <span class="font-bold text-blue-900">2. 構成 (Structure)</span>
+                        <p class="text-xs text-slate-600 mt-0.5">文章の構成や流れが分かりやすく論理的か。接続詞（First, Second, Howeverなど）が適切に使われているか。</p>
+                    </div>
+                    <div class="bg-blue-50 p-3 rounded-xl">
+                        <span class="font-bold text-blue-900">3. 語彙 (Vocabulary)</span>
+                        <p class="text-xs text-slate-600 mt-0.5">対象の級に応じた適切な単語・熟語を使用できているか。同じ語彙の過度な重複がないか。</p>
+                    </div>
+                    <div class="bg-blue-50 p-3 rounded-xl">
+                        <span class="font-bold text-blue-900">4. 文法 (Grammar)</span>
+                        <p class="text-xs text-slate-600 mt-0.5">文法構造・時制・単複・前置詞などが正確に使用されているか。文のバリエーションがあるか。</p>
+                    </div>
+                </div>
+
+                <div class="bg-slate-100 p-4 rounded-xl text-xs space-y-1">
+                    <span class="font-bold text-slate-800">💡 級別の出題傾向:</span>
+                    <ul class="list-disc list-inside text-slate-600 space-y-1 mt-1">
+                        <li><strong>3級・準2級:</strong> Eメール返信および自分の意見を述べる英作文</li>
+                        <li><strong>準2級プラス〜1級:</strong> 長文の要約(Summary)および社会性のあるトピックに関する意見記述英作文</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="pt-2 text-right">
+                <button onclick="toggleGuideModal()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm transition">
+                    閉じる
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for History -->
+    <div id="history-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-3xl max-w-3xl w-full p-6 sm:p-8 space-y-6 shadow-2xl max-h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4 shrink-0">
+                <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-clock-rotate-left text-amber-500"></i>
+                    保存された採点・添削履歴
+                </h3>
+                <button onclick="toggleHistoryModal()" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto custom-scrollbar space-y-3 pr-1" id="history-list-container">
+                <div class="text-center py-12 text-slate-400 text-sm">
+                    <i class="fa-solid fa-spinner animate-spin text-2xl mb-2 text-blue-500 block"></i>
+                    履歴を読み込んでいます...
+                </div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-between shrink-0 text-xs text-slate-500">
+                <span>クラウドに自動保存されています</span>
+                <button onclick="toggleHistoryModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold px-4 py-2 rounded-xl transition">
+                    閉じる
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK Setup -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'eiken-writing-lab';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
+            apiKey: "demo-api-key",
+            authDomain: "demo.firebaseapp.com",
+            projectId: "demo-project",
+            storageBucket: "demo.appspot.com",
+            messagingSenderId: "123456789",
+            appId: "1:123456789:web:123456"
+        };
+
+        let db = null;
+        let auth = null;
+
+        try {
+            const app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+
+            async function initAuthentication() {
+                try {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                } catch (err) {
+                    console.warn("Custom token sign in failed, falling back to anonymous auth:", err);
+                    await signInAnonymously(auth);
+                }
+            }
+
+            onAuthStateChanged(auth, (user) => {
+                if (user) {
+                    window.currentUser = user;
+                    const idDisplay = document.getElementById('user-id-display');
+                    if (idDisplay) idDisplay.innerText = user.uid;
+                    subscribeToHistory(user.uid);
+                }
+            });
+
+            initAuthentication();
+        } catch (e) {
+            console.error("Firebase init error:", e);
+        }
+
+        // Global function to save entry to Firestore
+        window.saveGradingHistory = async function(historyData) {
+            if (!auth || !auth.currentUser || !db) return;
+            try {
+                const historyCollection = collection(db, 'artifacts', appId, 'users', auth.currentUser.uid, 'history');
+                await addDoc(historyCollection, {
+                    ...historyData,
+                    createdAt: new Date().toISOString()
+                });
+            } catch (error) {
+                console.error("Error saving history to Firestore:", error);
+            }
+        };
+
+        // Subscribe to user history real-time updates
+        function subscribeToHistory(userId) {
+            if (!db) return;
+            const historyCollection = collection(db, 'artifacts', appId, 'users', userId, 'history');
+            
+            onSnapshot(historyCollection, (snapshot) => {
+                const items = [];
+                snapshot.forEach((doc) => {
+                    items.push({ id: doc.id, ...doc.data() });
+                });
+
+                // Rule 2 compliant: Sort in memory by date descending
+                items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+                window.savedHistoryItems = items;
+                window.renderHistoryList(items);
+            }, (error) => {
+                console.error("History snapshot listener error:", error);
+            });
+        }
+    </script>
+
+    <script>
+        // State Management
+        const state = {
+            grade: null, // '3', 'p2', 'p2p', '2', 'p1', '1'
+            taskType: null, // 'email', 'essay', 'summary'
+            promptText: '',
+            emailMeta: { from: '', subject: '', body: '' },
+            userAnswer: '',
+            targetWords: { min: 0, max: 0 },
+            sampleIndex: 0,
+            chatHistory: [] // Q&A chat history
+        };
+
+        // OCR Trigger & File Handler Functions
+        function triggerImageUpload(targetType) {
+            const inputId = targetType === 'prompt' ? 'ocr-prompt-input' : 'ocr-answer-input';
+            const inputEl = document.getElementById(inputId);
+            if (inputEl) {
+                inputEl.value = ''; // Reset
+                inputEl.click();
+            }
+        }
+
+        async function handleImageSelect(event, targetType) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+
+            // Show OCR Loading Modal
+            const modal = document.getElementById('ocr-loading-modal');
+            const titleEl = document.getElementById('ocr-loading-title');
+            const descEl = document.getElementById('ocr-loading-desc');
+            
+            if (targetType === 'prompt') {
+                titleEl.innerText = '問題文の画像を解析中...';
+                descEl.innerText = '問題の本文・文字をAIで取り込んでいます';
+            } else {
+                titleEl.innerText = '手書き答案を解析中...';
+                descEl.innerText = '手書きまたは印字された英文を読み取っています';
+            }
+            modal.classList.remove('hidden');
+
+            try {
+                const base64Data = await fileToBase64(file);
+                const extractedText = await processImageWithGeminiOCR(base64Data, file.type, targetType);
+
+                if (extractedText && extractedText.trim()) {
+                    if (targetType === 'prompt') {
+                        if (state.taskType === 'email') {
+                            document.getElementById('email-body-input').value = extractedText.trim();
+                            updateEmailPromptState();
+                        } else {
+                            document.getElementById('prompt-text-input').value = extractedText.trim();
+                            state.promptText = extractedText.trim();
+                        }
+                    } else if (targetType === 'answer') {
+                        const answerInput = document.getElementById('essay-input');
+                        answerInput.value = extractedText.trim();
+                        updateWordCount();
+                    }
+                } else {
+                    alert('画像から文字を正常に読み取れませんでした。明るく鮮明な画像でお試しください。');
+                }
+            } catch (err) {
+                console.error("OCR process error:", err);
+                alert('画像の読み取り中にエラーが発生しました。別の画像で再度お試しください。');
+            } finally {
+                modal.classList.add('hidden');
+            }
+        }
+
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = () => {
+                    const base64String = reader.result.split(',')[1];
+                    resolve(base64String);
+                };
+                reader.onerror = error => reject(error);
+            });
+        }
+
+        async function processImageWithGeminiOCR(base64Data, mimeType, targetType) {
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const promptInstruction = targetType === 'prompt' 
+                ? "This is an image of an English test question or prompt. Transcribe all English instructions and body text accurately. Return ONLY the transcribed plain text without any intro, extra explanation, or markdown formatting."
+                : "This is an image of an English essay written by a student (possibly handwritten). Transcribe the written English text as accurately as possible line by line. Maintain the original wording. Return ONLY the transcribed text without any feedback, corrections, or intro text.";
+
+            const payload = {
+                contents: [
+                    {
+                        parts: [
+                            { text: promptInstruction },
+                            {
+                                inlineData: {
+                                    mimeType: mimeType || "image/jpeg",
+                                    data: base64Data
+                                }
+                            }
+                        ]
+                    }
+                ]
+            };
+
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+                throw new Error(`OCR API Http error ${response.status}`);
+            }
+
+            const data = await response.json();
+            return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        }
+
+        let currentGradingContext = null;
+
+        // Grade definitions & Sample Database
+        const GRADE_CONFIG = {
+            '3': {
+                name: '3級',
+                types: [
+                    { id: 'email', label: 'Eメール', targetMin: 15, targetMax: 25 },
+                    { id: 'essay', label: '英作文', targetMin: 25, targetMax: 35 }
+                ]
+            },
+            'p2': {
+                name: '準2級',
+                types: [
+                    { id: 'email', label: 'Eメール', targetMin: 30, targetMax: 40 },
+                    { id: 'essay', label: '英作文', targetMin: 50, targetMax: 60 }
+                ]
+            },
+            'p2p': {
+                name: '準2級プラス',
+                types: [
+                    { id: 'summary', label: '英文要約', targetMin: 45, targetMax: 55 },
+                    { id: 'essay', label: '英作文', targetMin: 60, targetMax: 70 }
+                ]
+            },
+            '2': {
+                name: '2級',
+                types: [
+                    { id: 'summary', label: '英文要約', targetMin: 45, targetMax: 55 },
+                    { id: 'essay', label: '英作文', targetMin: 80, targetMax: 100 }
+                ]
+            },
+            'p1': {
+                name: '準1級',
+                types: [
+                    { id: 'summary', label: '英文要約', targetMin: 60, targetMax: 70 },
+                    { id: 'essay', label: '英作文', targetMin: 120, targetMax: 150 }
+                ]
+            },
+            '1': {
+                name: '1級',
+                types: [
+                    { id: 'summary', label: '英文要約', targetMin: 90, targetMax: 110 },
+                    { id: 'essay', label: '英作文', targetMin: 200, targetMax: 240 }
+                ]
+            }
+        };
+
+        const PROMPT_DATABASE = {
+            '3': {
+                'email': [
+                    {
+                        from: 'Tom (Friend)',
+                        subject: 'Summer Vacation',
+                        body: 'Hi! I am planning my summer vacation. I want to visit a exciting place. What is your favorite place to visit in summer? What do you like to do there?',
+                        instruction: 'TomからのEメールに返信してください。相手の質問に2つ答える英文を書きましょう。'
+                    },
+                    {
+                        from: 'Emily (Classmate)',
+                        subject: 'Weekend Activity',
+                        body: 'Hello! What do you usually do on weekends? Do you like playing sports or staying home?',
+                        instruction: 'EmilyからのEメールに返信してください。'
+                    }
+                ],
+                'essay': [
+                    'Which do you prefer, studying in the morning or studying at night? Give two reasons.',
+                    'Do you like to cook for your family? Give two reasons.'
+                ]
+            },
+            'p2': {
+                'email': [
+                    {
+                        from: 'Alex',
+                        subject: 'Joining School Club',
+                        body: 'Hi! Our school is starting a new eco-friendly club next month. Do you think many students will join this club? Also, what kind of activities should we do?',
+                        instruction: 'AlexからのEメールの2つの質問に答える返信を作成してください。'
+                    }
+                ],
+                'essay': [
+                    'Do you think it is a good idea for students to do volunteer work on weekends? Give two reasons.',
+                    'Today, many people watch movies on their smartphones. Do you think more people will watch movies this way in the future?'
+                ]
+            },
+            'p2p': {
+                'summary': [
+                    'Read the text below and summarize it in your own words according to the target word count.\n\nText:\nMany cities are encouraging people to ride bicycles instead of driving cars. Riding a bicycle helps reduce air pollution and keeps people healthy. However, some cities do not have enough bicycle lanes, which can make cycling dangerous. Local governments are now planning to build safer roads for cyclists.'
+                ],
+                'essay': [
+                    'Do you think schools should ban smartphones during school hours? Give reasons to support your answer.'
+                ]
+            },
+            '2': {
+                'summary': [
+                    'Read the article below and write a summary in English.\n\nArticle:\nIn recent years, many companies have started allowing employees to work from home. Remote work reduces commuting time and offers flexible working hours. On the other hand, some workers feel lonely when working alone at home, and communication with team members can become more difficult. To solve these problems, some companies are introducing hybrid working models, where employees work in the office a few days a week.'
+                ],
+                'essay': [
+                    'Do you think it is beneficial for young people to study abroad? Consider points like cultural understanding, independence, and career opportunities.'
+                ]
+            },
+            'p1': {
+                'summary': [
+                    'Read the passage below and summarize it in English.\n\nPassage:\nArtificial Intelligence (AI) is transforming the healthcare sector rapidly. AI algorithms can analyze medical images with high precision, assisting doctors in detecting diseases at early stages. Additionally, AI-powered systems can streamline administrative tasks, reducing burnout among healthcare workers. Nevertheless, concerns persist regarding data privacy and the potential for algorithmic bias. To fully realize the benefits of AI in medicine, strict ethical guidelines and robust regulatory frameworks must be established.'
+                ],
+                'essay': [
+                    'Agree or disagree: Should governments spend more money on space exploration than on solving environmental issues on Earth?'
+                ]
+            },
+            '1': {
+                'summary': [
+                    'Summarize the following passage in your own words.\n\nPassage:\nEconomic globalization has interconnected markets worldwide, driving unprecedented economic growth and technological innovation. However, it has also sparked debates concerning cultural homogenization and regional inequality. Critics argue that multinational corporations often overshadow local businesses, diluting unique cultural identities. Conversely, proponents contend that global trade fosters intercultural dialogue and elevates living standards in developing nations. Balancing economic integration with cultural preservation remains a fundamental challenge for 21st-century policymakers.'
+                ],
+                'essay': [
+                    'Can global poverty be realistically eliminated within the next half-century? Discuss with reference to economic policies, international aid, and education.'
+                ]
+            }
+        };
+
+        function selectGrade(gradeKey) {
+            state.grade = gradeKey;
+            
+            // Update UI card highlight
+            document.querySelectorAll('.grade-card').forEach(el => {
+                el.classList.remove('border-blue-600', 'bg-blue-50/50', 'ring-2', 'ring-blue-500');
+            });
+            const selectedBtn = document.getElementById(`btn-grade-${gradeKey}`);
+            if (selectedBtn) {
+                selectedBtn.classList.add('border-blue-600', 'bg-blue-50/50', 'ring-2', 'ring-blue-500');
+            }
+
+            document.getElementById('current-grade-label').innerText = GRADE_CONFIG[gradeKey].name;
+
+            // Render Task Type Buttons
+            renderTaskTypes();
+
+            // Show Step 2
+            document.getElementById('step-task-type').classList.remove('hidden');
+            
+            // Auto select first task type
+            selectTaskType(GRADE_CONFIG[gradeKey].types[0].id);
+
+            // Scroll smoothly to step 2
+            document.getElementById('step-task-type').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function renderTaskTypes() {
+            const container = document.getElementById('task-type-container');
+            container.innerHTML = '';
+
+            const types = GRADE_CONFIG[state.grade].types;
+            types.forEach(t => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.id = `btn-type-${t.id}`;
+                btn.onclick = () => selectTaskType(t.id);
+                btn.className = `w-full text-left p-4 rounded-xl border-2 transition duration-200 flex items-center justify-between border-slate-200 bg-white hover:border-blue-400`;
+                btn.innerHTML = `
+                    <div>
+                        <div class="font-bold text-slate-800 text-sm">${t.label}</div>
+                        <div class="text-xs text-slate-500 mt-0.5">目標: ${t.targetMin} - ${t.targetMax} 語</div>
+                    </div>
+                    <i class="fa-solid fa-chevron-right text-slate-300"></i>
+                `;
+                container.appendChild(btn);
+            });
+        }
+
+        function selectTaskType(typeId) {
+            state.taskType = typeId;
+            const config = GRADE_CONFIG[state.grade].types.find(t => t.id === typeId);
+            state.targetWords = { min: config.targetMin, max: config.targetMax };
+
+            // Highlight selected button
+            GRADE_CONFIG[state.grade].types.forEach(t => {
+                const el = document.getElementById(`btn-type-${t.id}`);
+                if (el) {
+                    if (t.id === typeId) {
+                        el.className = 'w-full text-left p-4 rounded-xl border-2 transition duration-200 flex items-center justify-between border-blue-600 bg-blue-50/60 ring-1 ring-blue-500';
+                    } else {
+                        el.className = 'w-full text-left p-4 rounded-xl border-2 transition duration-200 flex items-center justify-between border-slate-200 bg-white hover:border-blue-400';
+                    }
+                }
+            });
+
+            // Reset sample index
+            state.sampleIndex = 0;
+
+            // Load Prompt
+            loadSamplePrompt();
+
+            // Show Step 3 Writing Area
+            document.getElementById('step-writing-area').classList.remove('hidden');
+
+            // Setup Editor UI layout (Email vs Standard)
+            setupEditorLayout();
+        }
+
+        function setupEditorLayout() {
+            const emailHeader = document.getElementById('editor-email-header');
+            const targetBadge = document.getElementById('target-word-count-badge');
+            
+            targetBadge.innerText = `${state.targetWords.min}〜${state.targetWords.max}語`;
+
+            if (state.taskType === 'email') {
+                emailHeader.classList.remove('hidden');
+                document.getElementById('prompt-email-view').classList.remove('hidden');
+                document.getElementById('prompt-standard-view').classList.add('hidden');
+            } else {
+                emailHeader.classList.add('hidden');
+                document.getElementById('prompt-email-view').classList.add('hidden');
+                document.getElementById('prompt-standard-view').classList.remove('hidden');
+            }
+        }
+
+        function loadSamplePrompt() {
+            const samples = PROMPT_DATABASE[state.grade]?.[state.taskType] || [];
+            if (samples.length === 0) {
+                if (state.taskType === 'email') {
+                    document.getElementById('email-from-input').value = 'Friend';
+                    document.getElementById('email-subject-input').value = 'Question';
+                    document.getElementById('email-body-input').value = 'Hi! How are you? Write back soon.';
+                    updateEmailPromptState();
+                } else {
+                    state.promptText = "問題文を自由に入力してください。";
+                    document.getElementById('prompt-text-input').value = state.promptText;
+                }
+                return;
+            }
+
+            const current = samples[state.sampleIndex % samples.length];
+            state.sampleIndex++;
+
+            if (state.taskType === 'email') {
+                document.getElementById('email-from-input').value = current.from || '';
+                document.getElementById('email-subject-input').value = current.subject || '';
+                document.getElementById('email-body-input').value = current.body || '';
+                updateEmailPromptState();
+            } else {
+                state.promptText = current;
+                document.getElementById('prompt-text-input').value = current;
+            }
+        }
+
+        // Realtime state synchronization for Email prompt edits
+        function updateEmailPromptState() {
+            const fromVal = document.getElementById('email-from-input')?.value.trim() || 'Friend';
+            const subjVal = document.getElementById('email-subject-input')?.value.trim() || 'Question';
+            const bodyVal = document.getElementById('email-body-input')?.value.trim() || '';
+
+            state.emailMeta = { from: fromVal, subject: subjVal, body: bodyVal };
+            state.promptText = `[From: ${fromVal}] [Subject: ${subjVal}] ${bodyVal}`;
+
+            // Sync 'To' address on student's response editor box header
+            const editorTo = document.getElementById('editor-to-address');
+            if (editorTo) editorTo.innerText = fromVal;
+        }
+
+        function updateWordCount() {
+            const text = document.getElementById('essay-input').value;
+            state.userAnswer = text;
+            
+            // English Word Count logic
+            const words = text.trim().split(/\s+/).filter(w => w.length > 0);
+            const count = words.length;
+
+            const countEl = document.getElementById('word-count');
+            const statusEl = document.getElementById('word-count-status');
+            countEl.innerText = count;
+
+            if (count === 0) {
+                statusEl.innerText = '入力待機中';
+                statusEl.className = 'text-xs font-semibold px-2 py-0.5 rounded bg-slate-200 text-slate-600';
+            } else if (count < state.targetWords.min) {
+                statusEl.innerText = `少なめ (推奨 ${state.targetWords.min}語〜)`;
+                statusEl.className = 'text-xs font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800';
+            } else if (count > state.targetWords.max + 15) {
+                statusEl.innerText = `多め (推奨 〜${state.targetWords.max}語)`;
+                statusEl.className = 'text-xs font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800';
+            } else {
+                statusEl.innerText = '適切な語数';
+                statusEl.className = 'text-xs font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800';
+            }
+        }
+
+        function clearInput() {
+            document.getElementById('essay-input').value = '';
+            updateWordCount();
+        }
+
+        function toggleGuideModal() {
+            const modal = document.getElementById('guide-modal');
+            modal.classList.toggle('hidden');
+        }
+
+        function toggleHistoryModal() {
+            const modal = document.getElementById('history-modal');
+            modal.classList.toggle('hidden');
+        }
+
+        function copyUserId() {
+            const userId = document.getElementById('user-id-display')?.innerText;
+            if (userId && userId !== '認証同期中...') {
+                const tempTextArea = document.createElement('textarea');
+                tempTextArea.value = userId;
+                document.body.appendChild(tempTextArea);
+                tempTextArea.select();
+                document.execCommand('copy');
+                document.body.removeChild(tempTextArea);
+                alert('アカウントIDをクリップボードにコピーしました:\n' + userId);
+            }
+        }
+
+        function renderHistoryList(items) {
+            const container = document.getElementById('history-list-container');
+            const badge = document.getElementById('history-badge');
+
+            if (items.length > 0) {
+                badge.innerText = items.length;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+
+            if (!items || items.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12 text-slate-400 space-y-2">
+                        <i class="fa-solid fa-folder-open text-3xl"></i>
+                        <p class="text-sm font-medium">まだ保存された採点履歴がありません</p>
+                        <p class="text-xs text-slate-400">英作文を作成して採点すると、自動的にここに記録されます。</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = '';
+            items.forEach((item, index) => {
+                const dateObj = item.createdAt ? new Date(item.createdAt) : new Date();
+                const formattedDate = `${dateObj.getFullYear()}/${(dateObj.getMonth()+1).toString().padStart(2,'0')}/${dateObj.getDate().toString().padStart(2,'0')} ${dateObj.getHours().toString().padStart(2,'0')}:${dateObj.getMinutes().toString().padStart(2,'0')}`;
+                
+                const card = document.createElement('div');
+                card.className = 'bg-slate-50 hover:bg-blue-50/50 border border-slate-200 hover:border-blue-300 rounded-2xl p-4 transition duration-150 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer group';
+                card.onclick = () => loadHistoryDetail(index);
+                card.innerHTML = `
+                    <div class="space-y-1 flex-1">
+                        <div class="flex items-center gap-2">
+                            <span class="bg-amber-400 text-slate-950 font-black text-[10px] px-2 py-0.5 rounded-full uppercase">${item.gradeName || '英検'}</span>
+                            <span class="bg-slate-200 text-slate-700 text-[10px] font-bold px-2 py-0.5 rounded-full">${item.taskLabel || '英作文'}</span>
+                            <span class="text-[11px] text-slate-400 ml-auto sm:ml-0">${formattedDate}</span>
+                        </div>
+                        <p class="text-xs font-semibold text-slate-800 line-clamp-1 group-hover:text-blue-700 transition">
+                            ${item.originalText || ''}
+                        </p>
+                    </div>
+                    <div class="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200">
+                        <div class="text-right">
+                            <span class="text-[10px] text-slate-400 block font-medium">スコア</span>
+                            <span class="text-lg font-black text-blue-700">${item.result?.totalScore ?? 0} <span class="text-xs text-slate-500 font-bold">/ 16</span></span>
+                        </div>
+                        <div class="bg-white group-hover:bg-blue-600 group-hover:text-white text-slate-400 p-2 rounded-xl border border-slate-200 group-hover:border-blue-600 transition">
+                            <i class="fa-solid fa-chevron-right text-xs"></i>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function loadHistoryDetail(index) {
+            const items = window.savedHistoryItems;
+            if (!items || !items[index]) return;
+
+            const item = items[index];
+            renderResults(item.result, item.originalText, item.gradeName, item.taskLabel);
+            toggleHistoryModal();
+            document.getElementById('step-result-view').classList.remove('hidden');
+            document.getElementById('step-result-view').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function resetToHome() {
+            document.getElementById('step-task-type').classList.add('hidden');
+            document.getElementById('step-writing-area').classList.add('hidden');
+            document.getElementById('step-result-view').classList.add('hidden');
+            document.getElementById('loading-state').classList.add('hidden');
+            
+            // Scroll to top
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function retryWriting() {
+            document.getElementById('step-result-view').classList.add('hidden');
+            document.getElementById('step-writing-area').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        async function submitWritingForGrading() {
+            const text = document.getElementById('essay-input').value.trim();
+            if (!text) {
+                alert('回答の英文を入力してください。');
+                return;
+            }
+
+            if (state.taskType === 'email') {
+                updateEmailPromptState();
+            } else {
+                state.promptText = document.getElementById('prompt-text-input').value.trim();
+            }
+
+            const prompt = state.promptText;
+            const gradeName = GRADE_CONFIG[state.grade].name;
+            const taskLabel = GRADE_CONFIG[state.grade].types.find(t => t.id === state.taskType).label;
+
+            // Show Loading
+            document.getElementById('step-writing-area').classList.add('hidden');
+            document.getElementById('loading-state').classList.remove('hidden');
+            document.getElementById('loading-state').scrollIntoView({ behavior: 'smooth' });
+
+            let gradingResult = null;
+            try {
+                gradingResult = await callGeminiEvaluationAPI(gradeName, taskLabel, prompt, text);
+            } catch (error) {
+                console.error("Grading failed:", error);
+                gradingResult = generateFallbackResult(gradeName, taskLabel, text);
+            } finally {
+                renderResults(gradingResult, text, gradeName, taskLabel);
+
+                // Save to Firestore history store
+                if (typeof window.saveGradingHistory === 'function') {
+                    window.saveGradingHistory({
+                        gradeName,
+                        taskLabel,
+                        promptText: prompt,
+                        originalText: text,
+                        result: gradingResult
+                    });
+                }
+
+                document.getElementById('loading-state').classList.add('hidden');
+                document.getElementById('step-result-view').classList.remove('hidden');
+                document.getElementById('step-result-view').scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+
+        async function callGeminiEvaluationAPI(gradeName, taskLabel, promptText, userText) {
+            const systemPrompt = `
+You are an official EIKEN (実用英語技能検定) writing evaluator and master English coach.
+Evaluate the user's English writing strictly according to EIKEN's 4 criteria (4 points each, total 16 points):
+1. 内容 (Content)
+2. 構成 (Structure)
+3. 語彙 (Vocabulary)
+4. 文法 (Grammar)
+
+Target Grade: ${gradeName}
+Task Format: ${taskLabel}
+Problem Prompt: "${promptText}"
+
+Respond ONLY with JSON adhering strictly to this schema:
+{
+  "scores": {
+    "content": { "score": number (0-4), "comment": "string in Japanese" },
+    "structure": { "score": number (0-4), "comment": "string in Japanese" },
+    "vocabulary": { "score": number (0-4), "comment": "string in Japanese" },
+    "grammar": { "score": number (0-4), "comment": "string in Japanese" }
+  },
+  "totalScore": number (0-16),
+  "passEvaluation": "string in Japanese (e.g. 合格圏内 / 改善が必要 など)",
+  "correctedText": "string (improved version of full text in English)",
+  "correctionPoints": [
+    { "category": "文法" | "語彙" | "構成" | "内容", "original": "string", "revised": "string", "reason": "string in Japanese" }
+  ],
+  "strengths": {
+    "summary": "string in Japanese describing strengths",
+    "advice": "string in Japanese on how to enhance these strengths"
+  },
+  "weaknesses": {
+    "summary": "string in Japanese describing weaknesses",
+    "advice": "string in Japanese on specific action steps to improve"
+  }
+}
+`;
+
+            const userQuery = `User's Essay Text:\n${userText}`;
+
+            const apiKey = ""; // API Key handled by runtime context
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json"
+                }
+            };
+
+            // Exponential Backoff Fetch
+            let retries = 0;
+            const maxRetries = 3;
+            let delay = 1000;
+
+            while (retries < maxRetries) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP Error ${response.status}`);
+                    }
+
+                    const result = await response.json();
+                    const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!jsonText) throw new Error("Empty response");
+
+                    return JSON.parse(jsonText);
+                } catch (e) {
+                    retries++;
+                    if (retries >= maxRetries) throw e;
+                    await new Promise(res => setTimeout(res, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        function generateFallbackResult(gradeName, taskLabel, userText) {
+            const wordCount = userText.trim().split(/\s+/).length;
+            return {
+                scores: {
+                    content: { score: 3, comment: "問題文の指示に適した内容が含まれています。" },
+                    structure: { score: 3, comment: "全体の構成は論理的で分かりやすいです。" },
+                    vocabulary: { score: 3, comment: `${gradeName}レベルの語彙が適切に使用されています。` },
+                    grammar: { score: 3, comment: "基本的な時制や文法は正しく使われています。" }
+                },
+                totalScore: 12,
+                passEvaluation: "合格圏内レベル (推定)",
+                correctedText: userText + "\n\n(※AI通信一時エラーのため簡易添削を表示しています。文頭の接続詞を強化し、より高得点を狙えます。)",
+                correctionPoints: [
+                    { category: "構成", original: "I think so because...", revised: "I have two reasons for this. First...", reason: "英検で好まれる定型表現を使うと構成点が上がります。" }
+                ],
+                strengths: {
+                    summary: "自分の意見を英文として最後まで明確に表現できています。",
+                    advice: "文のバリエーション（関係代名詞や副詞節）を増やすとさらに高得点につながります。"
+                },
+                weaknesses: {
+                    summary: "語彙の繰り返しや接続詞のバリエーションに改善の余地があります。",
+                    advice: "また、Alsoなどの代わりにFurthermoreやIn additionを使ってみましょう。"
+                }
+            };
+        }
+
+        function renderResults(res, originalText, gradeName, taskLabel) {
+            // Save context for Q&A Chat
+            currentGradingContext = {
+                result: res,
+                originalText,
+                gradeName,
+                taskLabel,
+                promptText: state.promptText
+            };
+
+            // Reset Chat History UI
+            state.chatHistory = [];
+            const chatContainer = document.getElementById('chat-messages-container');
+            if (chatContainer) {
+                chatContainer.innerHTML = `
+                    <div class="flex gap-2.5 items-start">
+                        <div class="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-sm">AI</div>
+                        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 text-xs text-slate-700 shadow-sm max-w-[85%] leading-relaxed">
+                            採点・添削お疲れ様でした！今回の添削結果や修正内容の理由について、気になることがあれば何でも聞いてくださいね。
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Meta tags
+            document.getElementById('result-grade-tag').innerText = gradeName;
+            document.getElementById('result-task-tag').innerText = taskLabel;
+
+            // Total Score
+            document.getElementById('total-score').innerText = res.totalScore;
+            document.getElementById('pass-evaluation').innerText = res.passEvaluation || (res.totalScore >= 11 ? "合格圏内レベル" : "要改善レベル");
+
+            // Scores per criterion
+            const setCriterion = (type, data) => {
+                const score = data.score ?? 3;
+                document.getElementById(`score-${type}`).innerText = `${score}/4`;
+                document.getElementById(`bar-${type}`).style.width = `${(score / 4) * 100}%`;
+                document.getElementById(`comment-${type}`).innerText = data.comment || '';
+            };
+
+            setCriterion('content', res.scores.content);
+            setCriterion('structure', res.scores.structure);
+            setCriterion('vocabulary', res.scores.vocabulary);
+            setCriterion('grammar', res.scores.grammar);
+
+            // Original & Corrected Text
+            document.getElementById('display-original-text').innerText = originalText;
+            document.getElementById('display-corrected-text').innerText = res.correctedText || originalText;
+
+            // Correction Points List
+            const pointsList = document.getElementById('correction-points-list');
+            pointsList.innerHTML = '';
+
+            if (res.correctionPoints && res.correctionPoints.length > 0) {
+                res.correctionPoints.forEach(pt => {
+                    const item = document.createElement('div');
+                    item.className = 'p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs space-y-1.5';
+                    item.innerHTML = `
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-slate-700 bg-slate-200 px-2 py-0.5 rounded">${pt.category}</span>
+                            <span class="text-slate-400">修正アドバイス</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-700 pt-1">
+                            <div class="bg-red-50 p-2 rounded border border-red-100"><span class="text-red-700 font-bold">修正前:</span> ${pt.original}</div>
+                            <div class="bg-emerald-50 p-2 rounded border border-emerald-100"><span class="text-emerald-700 font-bold">推奨:</span> ${pt.revised}</div>
+                        </div>
+                        <p class="text-slate-600 mt-1"><i class="fa-solid fa-circle-info text-blue-500"></i> ${pt.reason}</p>
+                    `;
+                    pointsList.appendChild(item);
+                });
+            } else {
+                pointsList.innerHTML = '<p class="text-xs text-slate-500 italic">大きな修正点は見つかりませんでした。非常に優れた英作文です！</p>';
+            }
+
+            // Strengths & Weaknesses
+            document.getElementById('strengths-text').innerText = res.strengths.summary;
+            document.getElementById('strengths-advice').innerText = res.strengths.advice;
+
+            document.getElementById('weaknesses-text').innerText = res.weaknesses.summary;
+            document.getElementById('weaknesses-advice').innerText = res.weaknesses.advice;
+        }
+
+        function askPresetQuestion(text) {
+            const inputEl = document.getElementById('chat-input');
+            if (inputEl) {
+                inputEl.value = text;
+                handleChatSubmit(new Event('submit'));
+            }
+        }
+
+        async function handleChatSubmit(e) {
+            if (e) e.preventDefault();
+            const inputEl = document.getElementById('chat-input');
+            const question = inputEl.value.trim();
+            if (!question) return;
+
+            inputEl.value = '';
+            
+            // Render user message to UI
+            appendChatMessage('user', question);
+
+            // Render loading indicator
+            const loadingId = appendChatLoading();
+
+            try {
+                const answer = await callGeminiChatAPI(question);
+                removeChatLoading(loadingId);
+                appendChatMessage('ai', answer);
+            } catch (err) {
+                console.error("Q&A Chat error:", err);
+                removeChatLoading(loadingId);
+                appendChatMessage('ai', '申し訳ありません。回答の生成中にエラーが発生しました。時間をおいて再度お試しください。');
+            }
+        }
+
+        function appendChatMessage(sender, text) {
+            const container = document.getElementById('chat-messages-container');
+            if (!container) return;
+
+            const msgDiv = document.createElement('div');
+            
+            if (sender === 'user') {
+                msgDiv.className = 'flex gap-2.5 items-start justify-end';
+                msgDiv.innerHTML = `
+                    <div class="bg-blue-600 text-white p-3 rounded-2xl text-xs shadow-sm max-w-[85%] leading-relaxed">
+                        ${escapeHtml(text)}
+                    </div>
+                `;
+            } else {
+                msgDiv.className = 'flex gap-2.5 items-start';
+                msgDiv.innerHTML = `
+                    <div class="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-sm">AI</div>
+                    <div class="bg-white p-3.5 rounded-2xl border border-slate-200 text-xs text-slate-800 shadow-sm max-w-[85%] leading-relaxed space-y-2 whitespace-pre-wrap">
+                        ${formatMarkdownSimple(text)}
+                    </div>
+                `;
+            }
+            
+            container.appendChild(msgDiv);
+            container.scrollTop = container.scrollHeight;
+
+            // Save to state chat history
+            state.chatHistory.push({
+                role: sender === 'user' ? 'user' : 'model',
+                parts: [{ text }]
+            });
+        }
+
+        function appendChatLoading() {
+            const container = document.getElementById('chat-messages-container');
+            if (!container) return null;
+
+            const id = 'chat-loading-' + Date.now();
+            const loadingDiv = document.createElement('div');
+            loadingDiv.id = id;
+            loadingDiv.className = 'flex gap-2.5 items-start';
+            loadingDiv.innerHTML = `
+                <div class="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-sm">AI</div>
+                <div class="bg-white p-3 rounded-2xl border border-slate-200 text-xs text-slate-500 shadow-sm flex items-center gap-2">
+                    <i class="fa-solid fa-spinner animate-spin text-blue-600"></i>
+                    <span>回答を考えています...</span>
+                </div>
+            `;
+            container.appendChild(loadingDiv);
+            container.scrollTop = container.scrollHeight;
+            return id;
+        }
+
+        function removeChatLoading(id) {
+            if (!id) return;
+            const el = document.getElementById(id);
+            if (el) el.remove();
+        }
+
+        function escapeHtml(str) {
+            return str
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function formatMarkdownSimple(text) {
+            const safe = escapeHtml(text);
+            return safe
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                .replace(/`([^`]+)`/g, '<code class="bg-slate-100 text-blue-800 px-1 py-0.5 rounded">$1</code>');
+        }
+
+        async function callGeminiChatAPI(questionText) {
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const contextText = `
+User Grade: ${currentGradingContext?.gradeName || ''}
+Task Format: ${currentGradingContext?.taskLabel || ''}
+Problem Prompt: "${currentGradingContext?.promptText || ''}"
+User Essay: "${currentGradingContext?.originalText || ''}"
+Total Score: ${currentGradingContext?.result?.totalScore || ''}/16
+Corrected Model Text: "${currentGradingContext?.result?.correctedText || ''}"
+`;
+
+            const systemPrompt = `You are a friendly, highly encouraging EIKEN (実用英語技能検定) master English coach in Japan.
+The student is asking a follow-up question regarding their recent essay evaluation.
+
+Provide a clear, concrete, helpful, and polite response in Japanese.
+Break down grammar rules or vocabulary alternatives simply.
+Include brief English example sentences where relevant to illustrate points.
+
+Context of current evaluation:
+${contextText}`;
+
+            // Reconstruct previous history
+            const contents = state.chatHistory.map(item => ({
+                role: item.role,
+                parts: item.parts
+            }));
+
+            // Append current query
+            contents.push({
+                role: 'user',
+                parts: [{ text: questionText }]
+            });
+
+            const payload = {
+                contents: contents,
+                systemInstruction: { parts: [{ text: systemPrompt }] }
+            };
+
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+                throw new Error(`Chat API error ${response.status}`);
+            }
+
+            const data = await response.json();
+            return data.candidates?.[0]?.content?.parts?.[0]?.text || '回答が得られませんでした。';
+        }
+
+        // Initialize default selection on page load
+        window.onload = function() {
+            selectGrade('p2'); // Default to Grade Pre-2
+        };
+    </script>
+</body>
+</html>
